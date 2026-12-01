@@ -24,8 +24,8 @@ public class CourseSkill {
         if (skillId <= 0) {
             throw new IllegalArgumentException("Skill id must be greater than zero.");
         }
-        if (skillLevelGain < 1 || skillLevelGain > 5) {
-            throw new IllegalArgumentException("Skill level gain must be between 1 and 5.");
+        if (skillLevelGain != 1) {
+            throw new IllegalArgumentException("Skill level gain must be exactly 1.");
         }
     }
 
