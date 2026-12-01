@@ -92,7 +92,7 @@ CREATE TABLE IF NOT EXISTS course_skills (
     skill_level_gain TINYINT NOT NULL DEFAULT 1,
     PRIMARY KEY (course_id, skill_id),
     CONSTRAINT chk_course_skills_gain
-        CHECK (skill_level_gain BETWEEN 1 AND 5),
+        CHECK (skill_level_gain = 1),
     CONSTRAINT fk_course_skills_course
         FOREIGN KEY (course_id) REFERENCES courses (course_id)
         ON UPDATE CASCADE ON DELETE CASCADE,
