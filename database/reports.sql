@@ -7,16 +7,20 @@ SELECT
     r.role_name,
     s.skill_id,
     s.skill_name,
-    rs.required_level,
+    rsr.required_level,
     COALESCE(es.current_level, 0) AS current_level,
+    GREATEST(rsr.required_level - COALESCE(es.current_level, 0), 0) AS skill_gap,
     CASE
-        WHEN COALESCE(es.current_level, 0) >= rs.required_level THEN 0
-        ELSE rs.required_level - COALESCE(es.current_level, 0)
-    END AS skill_gap
+        WHEN es.employee_id IS NULL THEN 'MISSING'
+        WHEN es.current_level < rsr.required_level THEN 'BELOW_REQUIRED'
+        ELSE 'MEETS_OR_EXCEEDS'
+    END AS skill_status,
+    SUM(GREATEST(rsr.required_level - COALESCE(es.current_level, 0), 0))
+        OVER (PARTITION BY e.employee_id, r.role_id) AS total_gap_score
 FROM employees e
-JOIN roles r ON e.role_id = r.role_id
-JOIN role_skill_requirements rs ON r.role_id = rs.role_id
-JOIN skills s ON rs.skill_id = s.skill_id
+CROSS JOIN roles r
+JOIN role_skill_requirements rsr ON rsr.role_id = r.role_id
+JOIN skills s ON rsr.skill_id = s.skill_id
 LEFT JOIN employee_skills es
     ON es.employee_id = e.employee_id
    AND es.skill_id = s.skill_id;
@@ -42,8 +46,10 @@ SELECT
     COUNT(rsr.skill_id) AS required_frequency
 FROM skills s
 JOIN role_skill_requirements rsr ON rsr.skill_id = s.skill_id
-GROUP BY s.skill_id, s.skill_name
-ORDER BY required_frequency DESC, s.skill_name ASC;
+GROUP BY s.skill_id, s.skill_name;
+
+SET @employee_id = 1;
+SET @target_role_id = 2;
 
 SELECT
     employee_id,
@@ -53,9 +59,12 @@ SELECT
     skill_name,
     required_level,
     current_level,
-    skill_gap
+    skill_gap,
+    skill_status,
+    total_gap_score
 FROM vw_employee_skill_gap
-WHERE employee_id = 1
+WHERE employee_id = @employee_id
+  AND role_id = @target_role_id
 ORDER BY skill_gap DESC, skill_name;
 
 SELECT
