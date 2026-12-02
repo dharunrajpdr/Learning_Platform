@@ -79,14 +79,25 @@ public class CourseService implements ICourseService {
         validate(course);
         String sql = "UPDATE courses SET course_name = ?, description = ?, "
                 + "capacity = ?, status = ? WHERE course_id = ?";
-        try (Connection connection = DBConnection.getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql)) {
-            bind(statement, course);
-            statement.setInt(5, course.getCourseId());
-            if (statement.executeUpdate() == 0) {
-                throw new RecordNotFoundException("Course not found: " + course.getCourseId());
+        try (Connection connection = DBConnection.getConnection()) {
+            connection.setAutoCommit(false);
+            try {
+                lockCourse(connection, course.getCourseId());
+                int enrolledCount = countEnrolled(connection, course.getCourseId());
+                EnrolmentPolicy.validateCapacity(enrolledCount, course.getCapacity());
+                try (PreparedStatement statement = connection.prepareStatement(sql)) {
+                    bind(statement, course);
+                    statement.setInt(5, course.getCourseId());
+                    statement.executeUpdate();
+                }
+                connection.commit();
+                return course;
+            } catch (Exception exception) {
+                rollback(connection, exception);
+                throw exception;
             }
-            return course;
+        } catch (RecordNotFoundException | InvalidCourseException exception) {
+            throw exception;
         } catch (SQLException exception) {
             throw new DatabaseOperationException("Unable to update course.", exception);
         }
@@ -134,5 +145,39 @@ public class CourseService implements ICourseService {
                 resultSet.getString("description"),
                 resultSet.getInt("capacity"),
                 resultSet.getString("status"));
+    }
+
+    private void lockCourse(Connection connection, int courseId)
+            throws SQLException, RecordNotFoundException {
+        String sql = "SELECT course_id FROM courses WHERE course_id = ? FOR UPDATE";
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setInt(1, courseId);
+            try (ResultSet resultSet = statement.executeQuery()) {
+                if (!resultSet.next()) {
+                    throw new RecordNotFoundException("Course not found: " + courseId);
+                }
+            }
+        }
+    }
+
+    private int countEnrolled(Connection connection, int courseId) throws SQLException {
+        String sql = "SELECT COUNT(*) FROM enrolments "
+                + "WHERE course_id = ? AND status = 'ENROLLED'";
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setInt(1, courseId);
+            try (ResultSet resultSet = statement.executeQuery()) {
+                resultSet.next();
+                return resultSet.getInt(1);
+            }
+        }
+    }
+
+    private void rollback(Connection connection, Exception original) throws SQLException {
+        try {
+            connection.rollback();
+        } catch (SQLException rollbackFailure) {
+            rollbackFailure.addSuppressed(original);
+            throw rollbackFailure;
+        }
     }
 }
