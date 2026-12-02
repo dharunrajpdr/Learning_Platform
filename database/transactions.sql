@@ -23,12 +23,13 @@ ROLLBACK;
 -- Example 3: Multi-step capacity and waitlist transaction
 START TRANSACTION;
 
-SELECT COUNT(*) AS enrolled_count
+SELECT COUNT(*) AS occupied_seats
 FROM enrolments
-WHERE course_id = 2 AND status IN ('ENROLLED', 'COMPLETED');
+WHERE course_id = 2 AND status = 'ENROLLED';
 
--- Suppose capacity is 18 and enrolled_count is 18.
--- The system should place a new employee on the waitlist instead of inserting as enrolled.
+-- The application locks the course row with SELECT ... FOR UPDATE before counting seats.
+-- If occupied_seats reaches the course capacity, it inserts the new enrolment as WAITLISTED.
+-- Otherwise, it inserts the new enrolment as ENROLLED.
 INSERT INTO enrolments (employee_id, course_id, status, waitlist_position)
 VALUES (4, 2, 'WAITLISTED', 1);
 
