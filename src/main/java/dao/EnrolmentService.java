@@ -1,12 +1,14 @@
 package dao;
 
 import entity.Enrolment;
+import entity.UserType;
 import exception.CourseFullException;
 import exception.DatabaseOperationException;
 import exception.DuplicateEnrolmentException;
 import exception.InvalidEnrolmentException;
 import exception.InvalidCourseException;
 import exception.RecordNotFoundException;
+import exception.UnauthorizedOperationException;
 import util.DBConnection;
 
 import java.sql.Connection;
@@ -96,6 +98,36 @@ public class EnrolmentService implements IEnrolmentService {
         } catch (SQLException exception) {
             throw new DatabaseOperationException(
                     "Unable to update enrolment status.", exception);
+        }
+    }
+
+    @Override
+    public Enrolment markCompleted(int enrolmentId, UserType actorType)
+            throws DatabaseOperationException, RecordNotFoundException,
+            InvalidEnrolmentException, UnauthorizedOperationException {
+        CourseCompletionPolicy.validateAuthority(actorType);
+        if (enrolmentId <= 0) {
+            throw new InvalidEnrolmentException("Enrolment id must be greater than zero.");
+        }
+        try (Connection connection = DBConnection.getConnection()) {
+            connection.setAutoCommit(false);
+            try {
+                Enrolment enrolment = findByIdForUpdate(connection, enrolmentId);
+                CourseCompletionPolicy.validateEligibility(enrolment.getStatus());
+                updateRelatedEmployeeSkills(connection, enrolment);
+                markCompleted(connection, enrolmentId);
+                Enrolment completed = findById(connection, enrolmentId);
+                connection.commit();
+                return completed;
+            } catch (Exception exception) {
+                rollback(connection, exception);
+                throw exception;
+            }
+        } catch (RecordNotFoundException | InvalidEnrolmentException exception) {
+            throw exception;
+        } catch (SQLException exception) {
+            throw new DatabaseOperationException(
+                    "Unable to complete enrolment and update employee skills.", exception);
         }
     }
 
@@ -272,6 +304,37 @@ public class EnrolmentService implements IEnrolmentService {
             statement.setString(1, status);
             statement.setInt(2, enrolmentId);
             statement.executeUpdate();
+        }
+    }
+
+    private void updateRelatedEmployeeSkills(Connection connection, Enrolment enrolment)
+            throws SQLException {
+        String sql = "INSERT INTO employee_skills "
+                + "(employee_id, skill_id, current_level) "
+                + "SELECT ?, course_skill.skill_id, ? FROM course_skills course_skill "
+                + "WHERE course_skill.course_id = ? "
+                + "ON DUPLICATE KEY UPDATE current_level = "
+                + "LEAST(current_level + ?, 5)";
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setInt(1, enrolment.getEmployeeId());
+            statement.setInt(2, CourseCompletionPolicy.SKILL_LEVEL_GAIN);
+            statement.setInt(3, enrolment.getCourseId());
+            statement.setInt(4, CourseCompletionPolicy.SKILL_LEVEL_GAIN);
+            statement.executeUpdate();
+        }
+    }
+
+    private void markCompleted(Connection connection, int enrolmentId)
+            throws SQLException, InvalidEnrolmentException {
+        String sql = "UPDATE enrolments SET status = 'COMPLETED', "
+                + "completed_at = CURRENT_TIMESTAMP, waitlist_position = NULL "
+                + "WHERE enrolment_id = ? AND status = 'ENROLLED'";
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setInt(1, enrolmentId);
+            if (statement.executeUpdate() != 1) {
+                throw new InvalidEnrolmentException(
+                        "Only an enrolled employee can complete a course.");
+            }
         }
     }
 
