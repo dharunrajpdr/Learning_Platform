@@ -20,6 +20,9 @@ class MainModuleTest {
 
         assertTrue(output.toString().contains("Employee Management"));
         assertTrue(output.toString().contains("Employee Skill Management"));
+        assertTrue(output.toString().contains("Reports and Analytics"));
+        assertTrue(output.toString().contains("Course Management"));
+        assertTrue(output.toString().contains("Course Enrolment"));
         assertTrue(output.toString().contains("Goodbye."));
     }
 
@@ -31,6 +34,6 @@ class MainModuleTest {
 
         module.run();
 
-        assertTrue(output.toString().contains("Choose an option from 0 to 4."));
+        assertTrue(output.toString().contains("Choose an option from 0 to 7."));
     }
 }
