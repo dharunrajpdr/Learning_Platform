@@ -29,12 +29,17 @@ CREATE OR REPLACE VIEW vw_course_completion_report AS
 SELECT
     c.course_id,
     c.course_name,
-    COUNT(e.enrolment_id) AS total_enrolments,
-    SUM(CASE WHEN e.status = 'COMPLETED' THEN 1 ELSE 0 END) AS completed_count,
-    ROUND(
-        (SUM(CASE WHEN e.status = 'COMPLETED' THEN 1 ELSE 0 END) / COUNT(e.enrolment_id)) * 100,
+    COUNT(CASE WHEN e.status IN ('ENROLLED', 'COMPLETED')
+        THEN e.enrolment_id END) AS eligible_enrolments,
+    COUNT(CASE WHEN e.status = 'COMPLETED'
+        THEN e.enrolment_id END) AS completed_count,
+    COALESCE(ROUND(
+        100.0 * COUNT(CASE WHEN e.status = 'COMPLETED'
+            THEN e.enrolment_id END)
+        / NULLIF(COUNT(CASE WHEN e.status IN ('ENROLLED', 'COMPLETED')
+            THEN e.enrolment_id END), 0),
         2
-    ) AS completion_rate_percent
+    ), 0) AS completion_rate_percent
 FROM courses c
 LEFT JOIN enrolments e ON e.course_id = c.course_id
 GROUP BY c.course_id, c.course_name;
@@ -69,7 +74,7 @@ ORDER BY skill_gap DESC, skill_name;
 
 SELECT
     course_name,
-    total_enrolments,
+    eligible_enrolments,
     completed_count,
     completion_rate_percent
 FROM vw_course_completion_report
