@@ -36,4 +36,18 @@ class MainModuleTest {
 
         assertTrue(output.toString().contains("Choose an option from 0 to 7."));
     }
+
+    @Test
+    void navigatesToReportsCoursesAndEnrolmentsWithoutDatabaseOperations() {
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        MainModule module = new MainModule(
+                new Scanner("5\n0\n6\n0\n7\n0\n0\n"), new PrintStream(output));
+
+        module.run();
+
+        assertTrue(output.toString().contains("Employee skill-gap analysis"));
+        assertTrue(output.toString().contains("Course Management"));
+        assertTrue(output.toString().contains("Course Enrolment"));
+        assertTrue(output.toString().contains("Goodbye."));
+    }
 }
