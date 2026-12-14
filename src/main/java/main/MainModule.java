@@ -2,6 +2,7 @@ package main;
 
 import dao.EmployeeService;
 import dao.EmployeeSkillService;
+import dao.IRoleService;
 import dao.CourseService;
 import dao.CourseSkillService;
 import dao.EnrolmentService;
@@ -30,10 +31,11 @@ public class MainModule {
     public MainModule(Scanner scanner, PrintStream output) {
         this.output = output;
         input = new ConsoleInput(scanner, output);
+        IRoleService roles = new RoleService();
         employees = new EmployeeConsole(
-                input, output, new EmployeeService());
+                input, output, new EmployeeService(), roles);
         referenceData = new ReferenceDataConsole(
-                input, output, new RoleService(),
+                input, output, roles,
                 new SkillService(), new RoleSkillRequirementService());
         employeeSkills = new EmployeeSkillConsole(
                 input, output, new EmployeeSkillService());
